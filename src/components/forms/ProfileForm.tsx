@@ -64,8 +64,6 @@ export function ProfileForm() {
     formState: { errors, isSubmitting },
   } = form;
 
-  if (!user) return null;
-
   const currentAvatarUrl = watch("avatarUrl");
 
   useEffect(() => {
@@ -80,6 +78,8 @@ export function ProfileForm() {
     });
     return () => { active = false; };
   }, []);
+
+  if (!user) return null;
 
   const currentUsername = watch("username");
   const handle = currentUsername || user.username;
