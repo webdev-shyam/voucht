@@ -234,7 +234,9 @@ export const useAppStore = create<AppState>((set, get) => ({
 
     if (error) {
       set({ error: "We couldn't save those changes. Please try again." });
-      throw new Error("profile_update_failed");
+      // Preserve the safe PostgREST error code/message so the settings form can
+      // distinguish a duplicate handle from an RLS/schema/network failure.
+      throw new Error("profile_update_failed:" + error.code + ":" + error.message);
     }
 
     set({ user: toUserProfile(data), error: null });
