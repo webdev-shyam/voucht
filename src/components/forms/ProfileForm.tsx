@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
@@ -44,6 +44,10 @@ export function ProfileForm() {
   const [saveError, setSaveError] = useState<string | null>(null);
   const [googleAvatarUrl, setGoogleAvatarUrl] = useState<string | null>(null);
   const [avatarPreviewFailed, setAvatarPreviewFailed] = useState(false);
+  const [avatarFile, setAvatarFile] = useState<File | null>(null);
+  const [avatarFileError, setAvatarFileError] = useState<string | null>(null);
+  const [localAvatarPreview, setLocalAvatarPreview] = useState<string | null>(null);
+  const avatarInputRef = useRef<HTMLInputElement>(null);
 
   const form = useForm<ProfileFormValues>({
     resolver: zodResolver(profileSchema),
@@ -65,6 +69,12 @@ export function ProfileForm() {
   } = form;
 
   const currentAvatarUrl = watch("avatarUrl");
+  useEffect(() => {
+    if (!avatarFile) { setLocalAvatarPreview(null); return; }
+    const previewUrl = URL.createObjectURL(avatarFile);
+    setLocalAvatarPreview(previewUrl);
+    return () => URL.revokeObjectURL(previewUrl);
+  }, [avatarFile]);
 
   useEffect(() => {
     let active = true;
@@ -88,22 +98,36 @@ export function ProfileForm() {
 
   const onSubmit = async (data: ProfileFormValues) => {
     setSaveError(null);
+    setAvatarFileError(null);
     try {
+      let avatarUrl = data.avatarUrl || null;
+      if (avatarFile) {
+        const supabase = createClient();
+        const extension = avatarFile.type === "image/jpeg" ? "jpg" : avatarFile.type.split("/")[1];
+        const objectPath = user.id + "/" + crypto.randomUUID() + "." + extension;
+        const { error: uploadError } = await supabase.storage.from("profile-avatars").upload(objectPath, avatarFile, {
+          cacheControl: "31536000", contentType: avatarFile.type, upsert: false,
+        });
+        if (uploadError) throw new Error("avatar_upload_failed");
+        avatarUrl = supabase.storage.from("profile-avatars").getPublicUrl(objectPath).data.publicUrl;
+      }
       await updateProfile({
         full_name: data.fullName,
         username: data.username,
         skill: data.skill ?? "",
         bio: data.bio || null,
-        avatar_url: data.avatarUrl || null,
+        avatar_url: avatarUrl,
       });
+      setAvatarFile(null);
+      if (avatarInputRef.current) avatarInputRef.current.value = "";
       toast({
         title: "Profile saved",
         description: "Your public proof page is updated.",
       });
-    } catch {
-      setSaveError(
-        "We couldn't save your profile. Check that the handle isn't already taken and try again."
-      );
+    } catch (error) {
+      setSaveError(error instanceof Error && error.message === "avatar_upload_failed"
+        ? "Your photo couldn't be uploaded. Please try again."
+        : "We couldn't save your profile. Check that the handle isn't already taken and try again.");
     }
   };
 
@@ -253,7 +277,10 @@ export function ProfileForm() {
               </Label>
               <div className="flex flex-col sm:flex-row sm:items-center gap-4 rounded-xl border border-surfaceLight bg-navyLight/50 p-3">
                 <div className="h-16 w-16 shrink-0 overflow-hidden rounded-full border border-surfaceLight bg-surface flex items-center justify-center text-lg font-bold text-white">
-                  {currentAvatarUrl && !avatarPreviewFailed ? (
+                  {localAvatarPreview ? (
+                    /* eslint-disable-next-line @next/next/no-img-element */
+                    <img src={localAvatarPreview} alt="Selected profile photo preview" className="h-full w-full object-cover" />
+                  ) : currentAvatarUrl && !avatarPreviewFailed ? (
                     /* eslint-disable-next-line @next/next/no-img-element */
                     <img
                       src={currentAvatarUrl}
@@ -268,6 +295,17 @@ export function ProfileForm() {
                   )}
                 </div>
                 <div className="min-w-0 flex-1 space-y-2">
+                  <input ref={avatarInputRef} type="file" accept="image/jpeg,image/png,image/webp,image/gif" className="sr-only" onChange={(event) => {
+                    const file = event.target.files?.[0]; setAvatarFileError(null); if (!file) return;
+                    if (!["image/jpeg", "image/png", "image/webp", "image/gif"].includes(file.type)) { setAvatarFileError("Choose a JPG, PNG, WEBP, or GIF image."); event.target.value = ""; return; }
+                    if (file.size > 5 * 1024 * 1024) { setAvatarFileError("Your image must be 5 MB or smaller."); event.target.value = ""; return; }
+                    setAvatarFile(file); setAvatarPreviewFailed(false);
+                  }} />
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Button type="button" size="sm" variant="outline" className="h-8 border-surfaceLight text-xs" onClick={() => avatarInputRef.current?.click()}>Choose from device</Button>
+                    {avatarFile && <span className="text-[11px] text-textSecondary truncate max-w-[180px]">{avatarFile.name}</span>}
+                  </div>
+                  {avatarFileError && <p className="text-xs text-red-400">{avatarFileError}</p>}
                   <Input
                     id="avatarUrl"
                     type="url"
@@ -286,6 +324,7 @@ export function ProfileForm() {
                         className="h-8 border-surfaceLight text-xs"
                         onClick={() => {
                           setValue("avatarUrl", googleAvatarUrl, { shouldDirty: true, shouldValidate: true });
+                          setAvatarFile(null); if (avatarInputRef.current) avatarInputRef.current.value = "";
                           setAvatarPreviewFailed(false);
                         }}
                       >
@@ -299,6 +338,7 @@ export function ProfileForm() {
                       className="h-8 text-xs text-textSecondary"
                       onClick={() => {
                         setValue("avatarUrl", "", { shouldDirty: true, shouldValidate: true });
+                        setAvatarFile(null); if (avatarInputRef.current) avatarInputRef.current.value = "";
                         setAvatarPreviewFailed(false);
                       }}
                     >
@@ -308,7 +348,7 @@ export function ProfileForm() {
                 </div>
               </div>
               <p className="text-[11px] text-textSecondary">
-                Add an HTTPS image URL, restore your Google photo, or remove the photo to use your initials.
+                Choose an image from your device (JPG, PNG, WEBP, GIF; max 5 MB), use an HTTPS image URL, restore your Google photo, or remove it to use your initials.
               </p>
               {avatarPreviewFailed && currentAvatarUrl && (
                 <p className="text-xs text-amber-300">This image could not be loaded. Try another image URL.</p>
