@@ -28,6 +28,7 @@ type GoogleIdentityApi = {
     cancel_on_tap_outside?: boolean;
     context?: "signin" | "signup" | "use";
     ux_mode?: "popup";
+    use_fedcm_for_prompt?: boolean;
   }) => void;
   renderButton: (parent: HTMLElement, options: GoogleButtonOptions) => void;
 };
@@ -93,6 +94,7 @@ export function GoogleSignInButton({ mode, onSuccess, onFallback }: Props) {
           nonce: hashedNonce,
           context: mode,
           ux_mode: "popup",
+          use_fedcm_for_prompt: true,
           auto_select: false,
           cancel_on_tap_outside: true,
           callback: async (response) => {
@@ -205,9 +207,20 @@ export function GoogleSignInButton({ mode, onSuccess, onFallback }: Props) {
         aria-label={mode === "signup" ? "Sign up with Google" : "Sign in with Google"}
       />
       {loadError ? (
-        <p className="text-xs text-red-400 text-center">
-          Google's sign-in button could not load. Please refresh and try again.
-        </p>
+        <div className="w-full space-y-2">
+          <p className="text-xs text-red-400 text-center">
+            Google's sign-in button could not load. You can retry or use the
+            standard sign-in window.
+          </p>
+          <Button
+            variant="outline"
+            type="button"
+            className="w-full h-10 border-white/10 bg-white/5 text-white rounded-xl"
+            onClick={onFallback}
+          >
+            Use standard Google sign-in
+          </Button>
+        </div>
       ) : null}
     </div>
   );
