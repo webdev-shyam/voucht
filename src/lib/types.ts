@@ -490,6 +490,23 @@ export interface Database {
         };
         Returns: string;
       };
+      process_nowpayments_payment: {
+        Args: {
+          p_payment_id: string;
+          p_user_id: string;
+          p_plan: "pro" | "elite";
+          p_order_id: string;
+          p_price_amount: number;
+          p_price_currency: string;
+          p_pay_currency: string;
+          p_pay_amount: number;
+          p_actually_paid: number;
+        };
+        Returns: {
+          success: boolean;
+          duplicate: boolean;
+        };
+      };
     };
     Enums: {
       badge_tier: BadgeTier;
