@@ -108,7 +108,7 @@ export function ProfileForm() {
         const { error: uploadError } = await supabase.storage.from("profile-avatars").upload(objectPath, avatarFile, {
           cacheControl: "31536000", contentType: avatarFile.type, upsert: false,
         });
-        if (uploadError) throw new Error("avatar_upload_failed");
+        if (uploadError) throw new Error("avatar_upload_failed:" + uploadError.message);
         avatarUrl = supabase.storage.from("profile-avatars").getPublicUrl(objectPath).data.publicUrl;
       }
       await updateProfile({
@@ -125,9 +125,16 @@ export function ProfileForm() {
         description: "Your public proof page is updated.",
       });
     } catch (error) {
-      setSaveError(error instanceof Error && error.message === "avatar_upload_failed"
-        ? "Your photo couldn't be uploaded. Please try again."
-        : "We couldn't save your profile. Check that the handle isn't already taken and try again.");
+      const message = error instanceof Error ? error.message : "unknown_error";
+      if (message.startsWith("avatar_upload_failed:")) {
+        setSaveError("Photo upload failed: " + message.slice("avatar_upload_failed:".length));
+      } else if (message.includes("23505") || message.toLowerCase().includes("duplicate key")) {
+        setSaveError("That handle is already taken. Please choose another username.");
+      } else if (message.startsWith("profile_update_failed:")) {
+        setSaveError("Profile save failed: " + message.slice("profile_update_failed:".length));
+      } else {
+        setSaveError("Profile save failed: " + message);
+      }
     }
   };
 
