@@ -73,6 +73,7 @@ Configure your credentials:
 # Supabase
 NEXT_PUBLIC_SUPABASE_URL=https://your-project.supabase.co
 NEXT_PUBLIC_SUPABASE_ANON_KEY=your-anon-key
+NEXT_PUBLIC_GOOGLE_CLIENT_ID=your-google-web-client-id
 SUPABASE_SERVICE_ROLE_KEY=your-service-role-key
 
 # App & Domain
@@ -162,19 +163,30 @@ destination now travels in a short-lived `voucht_return_to` cookie instead.
 code for a session, so a missing entry makes sign-in bounce back without an
 obvious cause.
 
-**Google branding** — the consent screen says *"to continue to
-`<project-ref>.supabase.co`"* rather than *Voucht* because Google derives that
-line from the OAuth **authorised domain**, which is unset while only the
-Supabase host is registered. In Google Cloud → Auth → Branding: set
-**Authorization domain** to `www.voucht.tech`, set the **Application support
-email**, and add `https://www.voucht.tech/callback` under **Audience →
-Authorised redirect URIs**. Publish the app out of "Testing" or the flow stays
-restricted to allowlisted test users.
+**Google sign-in (direct ID-token flow)** — the login and signup
+screens use Google Identity Services in the browser and pass the returned ID
+token to Supabase Auth with a per-attempt SHA-256 nonce. This avoids redirecting
+the browser through the Supabase hostname for the Google consent step.
 
-**Google** — Authentication → Sign In / Providers → Google: enabled, with the
-OAuth client's redirect URI set to
-`https://<project-ref>.supabase.co/auth/v1/callback`. The client secret lives in
-Supabase only; it is never an environment variable of this app.
+- In Google Cloud, use a **Web application** OAuth client ID. Add
+  `https://www.voucht.tech` under **Authorized JavaScript origins** (and
+  `http://localhost:3000` for local development).
+- Set `NEXT_PUBLIC_GOOGLE_CLIENT_ID` in Vercel Preview and Production to that
+  Web client ID. It is a public client identifier, not a client secret.
+- Keep the Google client secret configured in Supabase Auth → Providers →
+  Google, and keep the existing Supabase callback URI
+  `https://<project-ref>.supabase.co/auth/v1/callback` on the OAuth client.
+  The old redirect-based flow remains as a fallback when the public client ID
+  is not configured.
+- In Google Auth Platform → Branding, set the app name to **Voucht**, support
+  email, logo, home page, privacy policy, and terms. Complete Google's
+  verification/publishing requirements before opening sign-in to the public.
+- Keep `voucht.tech` and `<project-ref>.supabase.co` in Authorized domains
+  while the Supabase OAuth client redirect URI still uses that host. Do not
+  delete the Supabase domain.
+
+The direct ID-token flow still uses Supabase Auth to create and manage sessions;
+it does not bypass Supabase authentication or change the database.
 
 **Emails from your own domain** — two separate senders, and both need the same
 DNS-verified domain:
