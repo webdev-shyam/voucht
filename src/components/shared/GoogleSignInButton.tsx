@@ -209,7 +209,7 @@ export function GoogleSignInButton({ mode, onSuccess, onFallback }: Props) {
       {loadError ? (
         <div className="w-full space-y-2">
           <p className="text-xs text-red-400 text-center">
-            Google's sign-in button could not load. You can retry or use the
+            Google&apos;s sign-in button could not load. You can retry or use the
             standard sign-in window.
           </p>
           <Button
