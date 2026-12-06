@@ -1,8 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import Image from "next/image";
 import { usePathname } from "next/navigation";
+import { useState } from "react";
 import {
   CreditCard,
   FileCheck2,
@@ -11,7 +11,6 @@ import {
   Settings,
   Sparkles,
   ExternalLink,
-  LogOut,
 } from "lucide-react";
 import { useAppStore } from "@/store/useAppStore";
 import { BADGE_TIERS } from "@/lib/trust-score";
@@ -33,6 +32,7 @@ interface SidebarProps {
 export function Sidebar({ onClose }: SidebarProps) {
   const pathname = usePathname();
   const user = useAppStore((state) => state.user);
+  const [avatarFailed, setAvatarFailed] = useState(false);
 
   if (!user) {
     return <aside className="w-[280px] border-r border-surfaceLight bg-surface" />;
@@ -83,13 +83,13 @@ export function Sidebar({ onClose }: SidebarProps) {
         <div className="p-4 mx-3 my-3 rounded-xl bg-navyLight/80 border border-surfaceLight">
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-3 min-w-0">
-              {user.avatarUrl ? (
-                <Image
+              {user.avatarUrl && !avatarFailed ? (
+                /* eslint-disable-next-line @next/next/no-img-element */
+                <img
                   src={user.avatarUrl}
                   alt={user.fullName}
-                  width={40}
-                  height={40}
                   referrerPolicy="no-referrer"
+                  onError={() => setAvatarFailed(true)}
                   className="w-10 h-10 rounded-full object-cover border border-surfaceLight shrink-0"
                 />
               ) : (
@@ -228,13 +228,6 @@ export function Sidebar({ onClose }: SidebarProps) {
           <ExternalLink className="w-3 h-3 shrink-0 ml-1" />
         </Link>
 
-        <Link
-          href="/"
-          className="flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs text-textSecondary hover:text-white transition-colors"
-        >
-          <LogOut className="w-3.5 h-3.5" />
-          <span>Exit to Main Site</span>
-        </Link>
       </div>
     </aside>
   );

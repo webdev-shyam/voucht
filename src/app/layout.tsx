@@ -1,12 +1,12 @@
 import type { Metadata } from "next";
-import { Inter } from "next/font/google";
+import { Manrope } from "next/font/google";
 import "./globals.css";
 import { ThemeProvider } from "@/components/shared/ThemeProvider";
 import { AuthErrorBridge } from "@/components/shared/AuthErrorBridge";
 import { Toaster } from "@/components/ui/toaster";
 import { APP_URL, SITE_ORIGIN } from "@/lib/constants";
 
-const inter = Inter({ subsets: ["latin"] });
+const manrope = Manrope({ subsets: ["latin"], variable: "--font-manrope", display: "swap" });
 
 export const metadata: Metadata = {
   title: "Voucht — The Trust Layer for Freelancers",
@@ -51,7 +51,7 @@ export default function RootLayout({
   return (
     <html lang="en" className="dark" suppressHydrationWarning>
       <body
-        className={`${inter.className} bg-navy text-white min-h-screen antialiased selection:bg-electric selection:text-navy`}
+        className={`${manrope.className} ${manrope.variable} bg-navy text-white min-h-screen antialiased selection:bg-electric selection:text-navy`}
         suppressHydrationWarning
       >
         <ThemeProvider>

@@ -70,7 +70,7 @@ const config: Config = {
         sm: "calc(var(--radius) - 4px)",
       },
       fontFamily: {
-        sans: ["var(--font-inter)", "Inter", "sans-serif"],
+        sans: ["var(--font-manrope)", "ui-sans-serif", "system-ui"],
       },
       keyframes: {
         "accordion-down": {
