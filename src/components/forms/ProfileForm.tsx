@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
@@ -18,6 +18,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { useAppStore } from "@/store/useAppStore";
+import { createClient } from "@/lib/supabase/client";
 import { toast } from "@/components/ui/use-toast";
 import { proofPageUrl, badgeImageUrl } from "@/lib/utils";
 
@@ -29,7 +30,7 @@ const profileSchema = z.object({
     .regex(/^[a-z0-9_-]+$/, "Username can only contain lowercase letters, numbers, and hyphens"),
   skill: z.string().max(120, "Keep it under 120 characters").optional(),
   bio: z.string().max(600, "Keep it under 600 characters").optional(),
-  avatarUrl: z.string().url("Must be a valid image URL").or(z.literal("")),
+  avatarUrl: z.string().url("Enter a valid image URL").refine((value) => !value || value.startsWith("https://"), "Image URLs must use HTTPS").or(z.literal("")),
 });
 
 type ProfileFormValues = z.infer<typeof profileSchema>;
@@ -41,6 +42,8 @@ export function ProfileForm() {
   const [copiedBadge, setCopiedBadge] = useState(false);
   const [copiedUrl, setCopiedUrl] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
+  const [googleAvatarUrl, setGoogleAvatarUrl] = useState<string | null>(null);
+  const [avatarPreviewFailed, setAvatarPreviewFailed] = useState(false);
 
   const form = useForm<ProfileFormValues>({
     resolver: zodResolver(profileSchema),
@@ -57,10 +60,26 @@ export function ProfileForm() {
     register,
     handleSubmit,
     watch,
+    setValue,
     formState: { errors, isSubmitting },
   } = form;
 
   if (!user) return null;
+
+  const currentAvatarUrl = watch("avatarUrl");
+
+  useEffect(() => {
+    let active = true;
+    const supabase = createClient();
+    void supabase.auth.getUser().then(({ data }) => {
+      const metadata = data.user?.user_metadata;
+      const picture = metadata?.picture ?? metadata?.avatar_url;
+      if (active && typeof picture === "string" && picture.startsWith("https://")) {
+        setGoogleAvatarUrl(picture);
+      }
+    });
+    return () => { active = false; };
+  }, []);
 
   const currentUsername = watch("username");
   const handle = currentUsername || user.username;
@@ -228,16 +247,72 @@ export function ProfileForm() {
               )}
             </div>
 
-            <div className="space-y-1.5">
+            <div className="space-y-2">
               <Label htmlFor="avatarUrl" className="text-xs font-semibold text-slate-200">
-                Avatar Image URL
+                Profile photo
               </Label>
-              <Input
-                id="avatarUrl"
-                placeholder="https://images.unsplash.com/photo-..."
-                className="bg-navyLight border-surfaceLight text-white h-10 text-sm focus:border-electric"
-                {...register("avatarUrl")}
-              />
+              <div className="flex flex-col sm:flex-row sm:items-center gap-4 rounded-xl border border-surfaceLight bg-navyLight/50 p-3">
+                <div className="h-16 w-16 shrink-0 overflow-hidden rounded-full border border-surfaceLight bg-surface flex items-center justify-center text-lg font-bold text-white">
+                  {currentAvatarUrl && !avatarPreviewFailed ? (
+                    /* eslint-disable-next-line @next/next/no-img-element */
+                    <img
+                      src={currentAvatarUrl}
+                      alt="Profile photo preview"
+                      referrerPolicy="no-referrer"
+                      onError={() => setAvatarPreviewFailed(true)}
+                      onLoad={() => setAvatarPreviewFailed(false)}
+                      className="h-full w-full object-cover"
+                    />
+                  ) : (
+                    user.fullName.slice(0, 2).toUpperCase()
+                  )}
+                </div>
+                <div className="min-w-0 flex-1 space-y-2">
+                  <Input
+                    id="avatarUrl"
+                    type="url"
+                    placeholder="https://example.com/your-photo.jpg"
+                    className="bg-navyLight border-surfaceLight text-white h-10 text-sm focus:border-electric"
+                    {...register("avatarUrl", {
+                      onChange: () => setAvatarPreviewFailed(false),
+                    })}
+                  />
+                  <div className="flex flex-wrap items-center gap-2">
+                    {googleAvatarUrl && (
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        className="h-8 border-surfaceLight text-xs"
+                        onClick={() => {
+                          setValue("avatarUrl", googleAvatarUrl, { shouldDirty: true, shouldValidate: true });
+                          setAvatarPreviewFailed(false);
+                        }}
+                      >
+                        Use Google photo
+                      </Button>
+                    )}
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="ghost"
+                      className="h-8 text-xs text-textSecondary"
+                      onClick={() => {
+                        setValue("avatarUrl", "", { shouldDirty: true, shouldValidate: true });
+                        setAvatarPreviewFailed(false);
+                      }}
+                    >
+                      Remove photo
+                    </Button>
+                  </div>
+                </div>
+              </div>
+              <p className="text-[11px] text-textSecondary">
+                Add an HTTPS image URL, restore your Google photo, or remove the photo to use your initials.
+              </p>
+              {avatarPreviewFailed && currentAvatarUrl && (
+                <p className="text-xs text-amber-300">This image could not be loaded. Try another image URL.</p>
+              )}
               {errors.avatarUrl && (
                 <p className="text-xs text-red-400">{errors.avatarUrl.message}</p>
               )}
